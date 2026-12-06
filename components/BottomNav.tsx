@@ -3,13 +3,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { History, Video } from "lucide-react";
+import { BarChart3, History, Video } from "lucide-react";
 
 const NAV_ITEMS = [
   {
     href: "/",
     label: "Tracker",
     icon: Video,
+  },
+  {
+    href: "/stats",
+    label: "Stats",
+    icon: BarChart3,
   },
   {
     href: "/history",
@@ -20,7 +25,7 @@ const NAV_ITEMS = [
 
 function BottomNavLinks({ activePath }: { activePath: string | null }) {
   return (
-    <div className="mx-auto grid max-w-md grid-cols-2 border-t border-zinc-800 bg-zinc-950/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+    <div className="mx-auto grid max-w-md grid-cols-3 border-t border-zinc-800 bg-zinc-950/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const isActive =

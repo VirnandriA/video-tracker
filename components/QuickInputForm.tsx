@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Tag,
 } from "lucide-react";
+import { triggerHaptic } from "@/lib/haptics";
 import { supabase } from "@/lib/supabase";
 import type { VideoTake } from "@/types/database";
 
@@ -126,6 +127,7 @@ export default function QuickInputForm({
       return;
     }
 
+    triggerHaptic();
     setIsSubmitting(true);
 
     try {

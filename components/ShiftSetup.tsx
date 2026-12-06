@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { triggerHaptic } from "@/lib/haptics";
 import {
   calculateTargetMinutes,
   deleteShiftById,
@@ -104,6 +105,7 @@ export default function ShiftSetup({
       return;
     }
 
+    triggerHaptic();
     setIsSaving(true);
     setErrorMsg(null);
 

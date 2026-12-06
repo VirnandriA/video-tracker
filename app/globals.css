@@ -12,3 +12,45 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
+
+@keyframes fadeInSlide {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeInSlide 220ms ease-out both;
+}
+
+/* Mode OLED Pure Black */
+html.oled,
+html.oled body {
+  background-color: #000000 !important;
+}
+
+html.oled .bg-zinc-950,
+html.oled .bg-zinc-950\/95,
+html.oled .bg-zinc-950\/70,
+html.oled .bg-zinc-950\/60 {
+  background-color: #000000 !important;
+}
+
+html.oled .bg-zinc-900,
+html.oled .bg-zinc-900\/80,
+html.oled .bg-zinc-900\/70,
+html.oled .bg-zinc-900\/60 {
+  background-color: #050505 !important;
+}
+
+html.oled .border-zinc-800,
+html.oled .border-zinc-800\/90,
+html.oled .border-zinc-800\/80,
+html.oled .border-zinc-800\/70 {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}

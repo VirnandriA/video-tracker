@@ -1,27 +1,57 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   ChevronDown,
   Clock,
   Clock3,
   Coffee,
+  Download,
   Film,
   History,
   Loader2,
   RefreshCw,
+  Search,
   Tag,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   type DailyShiftHistory,
   deleteShiftById,
   fetchShiftsHistory,
   formatShiftDateLabel,
+  getLocalDateString,
   type ShiftHistoryItem,
 } from "@/lib/shifts";
 import { formatMmSs, formatTakeTimestamp } from "@/lib/videoTakes";
+
+type StatusFilter = "all" | "reached" | "not_reached" | "day_off";
+
+const STATUS_FILTER_OPTIONS: ReadonlyArray<{
+  value: StatusFilter;
+  label: string;
+}> = [
+  { value: "all", label: "Semua" },
+  { value: "reached", label: "Tercapai" },
+  { value: "not_reached", label: "Belum Tercapai" },
+  { value: "day_off", label: "Libur" },
+];
+
+function escapeCsvCell(value: string | number): string {
+  const str = String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function isDayTargetReached(day: DailyShiftHistory): boolean {
+  if (day.isDayOff) return false;
+  const targetSeconds = Math.max(0, Math.round(day.totalTargetMinutes * 60));
+  return targetSeconds > 0 && day.totalCollectedSeconds >= targetSeconds;
+}
 
 type HistoryCardProps = {
   day: DailyShiftHistory;
@@ -430,6 +460,8 @@ export default function HistoryClient() {
   const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>(
     {}
   );
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   useEffect(() => {
     let isMounted = true;
@@ -540,10 +572,108 @@ export default function HistoryClient() {
     );
   };
 
+  const filteredHistoryDays = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return historyDays.filter((day) => {
+      // Filter berdasarkan Status
+      if (statusFilter === "day_off" && !day.isDayOff) return false;
+      if (statusFilter === "reached" && !isDayTargetReached(day)) return false;
+      if (
+        statusFilter === "not_reached" &&
+        (day.isDayOff || isDayTargetReached(day))
+      ) {
+        return false;
+      }
+
+      // Filter berdasarkan pencarian task_name
+      if (query.length > 0) {
+        const matchesShiftTask = day.shifts.some((s) =>
+          (s.shift.task_name ?? "").toLowerCase().includes(query)
+        );
+        const matchesTakeTask = day.shifts.some((s) =>
+          s.takes.some((t) => t.task_name.toLowerCase().includes(query))
+        );
+        if (!matchesShiftTask && !matchesTakeTask) return false;
+      }
+
+      return true;
+    });
+  }, [historyDays, searchQuery, statusFilter]);
+
+  const handleExportCsv = () => {
+    if (filteredHistoryDays.length === 0) return;
+
+    const headers = [
+      "Tanggal",
+      "Task",
+      "Jam Kerja",
+      "Target (Menit)",
+      "Total Terekam (Menit)",
+      "Jumlah Klip",
+      "Status",
+    ];
+
+    const rows: string[][] = [];
+
+    for (const day of filteredHistoryDays) {
+      if (day.isDayOff) {
+        rows.push([
+          day.shiftDate,
+          "Hari Libur",
+          "0",
+          "0",
+          "0",
+          "0",
+          "Libur",
+        ]);
+        continue;
+      }
+
+      for (const item of day.shifts) {
+        const recordedMinutes = Number(
+          (item.collectedSeconds / 60).toFixed(2)
+        );
+        const statusLabel = item.isTargetReached
+          ? "Tercapai"
+          : "Belum Tercapai";
+
+        rows.push([
+          day.shiftDate,
+          item.shift.task_name?.trim() || "Shift Kerja",
+          String(item.shift.work_hours),
+          String(item.shift.target_minutes),
+          String(recordedMinutes),
+          String(item.takes.length),
+          statusLabel,
+        ]);
+      }
+    }
+
+    const csvContent =
+      "\uFEFF" +
+      [headers, ...rows]
+        .map((row) => row.map(escapeCsvCell).join(","))
+        .join("\r\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `riwayat-shift-video-${getLocalDateString()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const hasActiveFilter =
+    searchQuery.trim().length > 0 || statusFilter !== "all";
+
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 py-5">
-      {/* Header Halaman History */}
-      <header className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3.5">
+      {/* Header Halaman History + Export CSV & Segarkan */}
+      <header className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3.5">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-zinc-400">
             <History className="h-3.5 w-3.5 text-blue-400" />
@@ -554,19 +684,83 @@ export default function HistoryClient() {
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={isLoading}
-          aria-label="Muat ulang riwayat"
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-50 disabled:opacity-50"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
-          />
-          <span>Segarkan</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={isLoading || filteredHistoryDays.length === 0}
+            aria-label="Export riwayat ke CSV"
+            className="flex min-h-10 items-center gap-1.5 rounded-lg border border-blue-500/35 bg-blue-600/15 px-3 text-xs font-semibold text-blue-300 transition-colors hover:bg-blue-600/25 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export CSV</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isLoading}
+            aria-label="Muat ulang riwayat"
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-50 disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`}
+            />
+          </button>
+        </div>
       </header>
+
+      {/* Search & Filter Status */}
+      {!isLoading && historyDays.length > 0 && (
+        <section
+          aria-label="Pencarian dan filter riwayat"
+          className="space-y-2.5"
+        >
+          {/* Input Search berdasarkan task_name */}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari nama task..."
+              aria-label="Cari berdasarkan nama task"
+              className="h-11 w-full rounded-xl border border-zinc-800 bg-zinc-900 pl-10 pr-10 text-sm text-zinc-50 placeholder:text-zinc-500 focus:border-blue-500 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Hapus pencarian"
+                className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Pill Buttons Filter Status */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {STATUS_FILTER_OPTIONS.map((opt) => {
+              const isSelected = statusFilter === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.value)}
+                  className={`min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                    isSelected
+                      ? "border-blue-500 bg-blue-600/20 text-blue-300"
+                      : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Error State */}
       {loadError && (
@@ -615,9 +809,30 @@ export default function HistoryClient() {
             rekap harian di sini.
           </p>
         </div>
+      ) : filteredHistoryDays.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/60 px-4 py-8 text-center">
+          <p className="text-sm font-medium text-zinc-300">
+            Tidak ada riwayat yang cocok
+          </p>
+          <p className="mt-1 text-xs text-zinc-400">
+            Coba ubah kata kunci pencarian atau pilih filter status lainnya.
+          </p>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setStatusFilter("all");
+              }}
+              className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-xs font-medium text-zinc-200 hover:bg-zinc-800"
+            >
+              Reset Filter
+            </button>
+          )}
+        </div>
       ) : (
         <div className="space-y-3">
-          {historyDays.map((day) => (
+          {filteredHistoryDays.map((day) => (
             <HistoryDateCard
               key={day.shiftDate}
               day={day}

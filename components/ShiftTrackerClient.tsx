@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Calendar,
   Coffee,
+  Contrast,
   Loader2,
   Play,
   Plus,
@@ -35,9 +36,23 @@ export default function ShiftTrackerClient() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isDayOffBusy, setIsDayOffBusy] = useState<boolean>(false);
+  const [isOled, setIsOled] = useState<boolean>(false);
   const [panelMode, setPanelMode] = useState<
     "none" | "edit-shift" | "new-shift"
   >("none");
+
+  useEffect(() => {
+    const savedOled = localStorage.getItem("oled-mode") === "true";
+    setIsOled(savedOled);
+    document.documentElement.classList.toggle("oled", savedOled);
+  }, []);
+
+  const handleToggleOled = () => {
+    const next = !isOled;
+    setIsOled(next);
+    document.documentElement.classList.toggle("oled", next);
+    localStorage.setItem("oled-mode", String(next));
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -292,16 +307,33 @@ export default function ShiftTrackerClient() {
           )}
         </div>
 
-        {selectedShift && panelMode === "none" && (
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => setPanelMode("edit-shift")}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-50"
+            onClick={handleToggleOled}
+            aria-label={isOled ? "Nonaktifkan mode OLED" : "Aktifkan mode OLED"}
+            aria-pressed={isOled}
+            title={isOled ? "Mode OLED Pure Black Aktif" : "Aktifkan OLED Pure Black"}
+            className={`flex h-11 w-11 items-center justify-center rounded-lg border transition-colors ${
+              isOled
+                ? "border-blue-500/50 bg-blue-600/20 text-blue-300"
+                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-50"
+            }`}
           >
-            <Settings2 className="h-3.5 w-3.5" />
-            <span>Ubah Shift</span>
+            <Contrast className="h-4 w-4" />
           </button>
-        )}
+
+          {selectedShift && panelMode === "none" && (
+            <button
+              type="button"
+              onClick={() => setPanelMode("edit-shift")}
+              className="flex min-h-11 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-50"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              <span>Ubah Shift</span>
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Error Fetch Shift / Takes */}
@@ -504,6 +536,11 @@ export default function ShiftTrackerClient() {
             <>
               {/* 2. Card Progress Bar Real-Time untuk Shift Terpilih */}
               <ProgressCard
+                shiftId={selectedShift.id}
+                shiftDate={selectedShift.shift_date}
+                shiftNumber={selectedShiftIndex + 1}
+                workHours={selectedShift.work_hours}
+                taskName={selectedShift.task_name}
                 collectedSeconds={collectedSeconds}
                 targetMinutes={selectedShift.target_minutes}
                 takesCount={selectedTakes.length}

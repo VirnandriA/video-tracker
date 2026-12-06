@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { triggerHaptic } from "@/lib/haptics";
 import {
   deleteVideoTake,
   formatMmSs,
@@ -127,6 +128,7 @@ function TakeRow({ take, onTakeUpdated, onTakeDeleted }: TakeRowProps) {
   };
 
   const handleConfirmDelete = async () => {
+    triggerHaptic();
     setIsBusy(true);
     setActionError(null);
     try {
@@ -340,7 +342,7 @@ function TakeRow({ take, onTakeUpdated, onTakeDeleted }: TakeRowProps) {
   }
 
   return (
-    <li className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/90 bg-zinc-950/70 px-3.5 py-2.5">
+    <li className="animate-fade-in flex items-center justify-between gap-3 rounded-xl border border-zinc-800/90 bg-zinc-950/70 px-3.5 py-2.5">
       <div className="min-w-0 flex-1">
         <p className="break-words text-sm font-medium text-zinc-50">
           {take.task_name}
